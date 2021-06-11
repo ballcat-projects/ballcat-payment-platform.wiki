@@ -1,0 +1,333 @@
+# 支付平台接口文档
+## 请求说明
+### 必须参数说明
+> 如无特殊说明, 接口必须传入以下参数
+
+|key|值类型|说明|是否参与签名计算|
+|:--|:--|:--|:--|
+|sign|字符串|所有参数依照规则的计算结果|否|
+|key|字符串|在支付平台生成的 API KEY|是|
+|nonce|字符串|随机字符串, 需要保证短时间(10秒)内唯一, 重复nonce的请求会被拒绝|是|
+
+### 签名计算规则
+1. 将所有参数的key按照ASCII码从小到大排序
+2. 参数值为空不参与签名
+4. sign参数不参与签名
+5. 将排序后的参与签名的参数key与value使用URL键值对的格式**(key1=value1&key2=value2)**组成字符串 得到 strA
+6. strA 拼接上 security  **(在平台生成的 API SECURITY)** `strA + "&security=" + security` 得到 strB
+7. 计算 strB 的 SHA256 **(使用 HmacSHA256)** 值并转为16进制, 得到签名
+
+### 示例-JAVA
+```java
+@SneakyThrows
+String sign(String security, Map<String, Object> params) {
+    String[] keyArray = params.keySet().toArray(new String[0]);
+    // 参数key排序
+    Arrays.sort(keyArray);
+    // 构建排序后的用于签名的字符串
+    StringBuilder paramsStr = new StringBuilder();
+    // 参数值
+    Object val;
+    for (String k : keyArray) {
+        // sign 字段不参与签名
+        if (k.equals("sign")) {
+            continue;
+        }
+        val = params.get(k);
+        // 参数值为空，则不参与签名, 文件流参数类型 不参与签名
+        if (val == null || val instanceof MultipartFile) {
+            continue;
+        }
+
+        paramsStr.append(k).append("=").append(val).append("&");
+    }
+    paramsStr.append("security=").append(security);
+
+    // 构建签名方式
+    final Mac mac = Mac.getInstance("HmacSHA256");
+    SecretKeySpec sk = new SecretKeySpec(security.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    mac.init(sk);
+
+    // 签名
+    byte[] bytes = mac.doFinal(paramsStr.toString().getBytes(StandardCharsets.UTF_8));
+
+    // 构建返回的签名字符串
+    StringBuilder builder = new StringBuilder();
+
+    for (byte b : bytes) {
+        builder.append(Integer.toHexString((b & 0xFF) | 0x100), 1, 3);
+    }
+
+    return builder.toString().toUpperCase();
+}
+```
+
+## 返回值说明
+1. 所有接口返回值都是 json
+2. 所有接口的返回值结构一致
+
+> 示例
+
+```json
+{
+    "code": int,
+    "data": object,
+    "message": string
+}
+```
+
+> 说明
+
+|key|值类型|说明|
+|:--|:--|:--|
+|code|纯数字|此次请求状态, 200 表示成功, 其他表示失败!|
+|message|字符串|如果 `code` 值为 `200` , 则本值为 `Success`, 否则表示此次请求失败原因|
+|data|对象|接口返回数据, 具体内容视接口而定, 可能是 对象, 数组, null|
+
+## 参数说明
+### 通用参数说明
+
+|key|值类型|说明|
+|:--|:--|---|
+|projectTradeNo|字符串|项目交易号, 请在项目内部保证唯一; 注: 长度限制在50位以内|
+|tradeNo|字符串|支付平台交易号, 下单后获取|
+|notifyUrl|http地址|回调通知地址, 请保证外网可访问; 注: 长度限制在200以内|
+|amount|字符串|金额, 单位依据支付货币确定, 具体参照下表. 注: 返回值中的amount字段与参数中的amount单位一致; 注: 小数保留4位, 小数点前请不要超过21位|
+
+---
+### `amount` [金额] 使用单位
+|支付货币|单位|
+|:--|:--|
+|CNY| 元|
+
+---
+### `thirdPart` [第三方]
+|第三方| 说明|
+|:--|:--|
+|WX|微信支付|
+|ALI|支付宝支付|
+
+---
+### `mode` [支付模式]
+|支付模式|说明|
+|:--|:--|
+|QR|二维码支付|
+|TRANSFER|扫码转账|
+
+## 虚拟货币请求接口
+1. 返回结果均为实际返回结构中 data 的值
+2. 如无特殊说明, 接口请求参数使用json传递
+
+---
+### 预下单
+#### 请求地址
+`pay/virtual`
+
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|notifyUrl|http地址|必选|http://www.baidu.com |回调通知地址|
+|projectTradeNo|字符串|必选|a1231|项目交易号|
+|contract|字符串|必选|USDT|合约, 仅支持 `USDT`|
+|chain|字符串|必选|OMNI|链, 仅支持 `OMNI` `ETH` `TRC`|
+#### 返回结果
+
+> 返回结果示例
+
+```json
+{
+	"address": "收款地址",
+	"tradeNo": "交易号",
+	"expireTime": "过期时间, 如果在过期时间内未提交Hash, 则此次支付为失败, 会收到失败回调, 且不可重试",
+}
+```
+
+---
+### 提交hash
+#### 请求地址
+`pay/virtual/submit`
+
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|projectTradeNo|字符串|可选|a1231|项目交易号, 不能和`tradeNo`字段同时为空|
+|tradeNo|字符串|可选|11131221afv|预下单接口返回的`tradeNo`字段, 不能和`projectTradeNo`字段同时为空|
+|hash|字符串|必选|alfdkfahkdsljf|用户填写的hash|
+#### 返回结果
+> 无
+
+---
+### 重试
+
+> 虚拟货币支付收到重试回调后可以尝试重试
+> 
+> 每次尝试重试后, 可能会有新的重试回调
+> 
+> 收到失败回调表示不可重试
+> 
+> 仅在支付状态为重试时允许重试
+
+#### 请求地址
+`pay/virtual/retry`
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|projectTradeNo|字符串|可选|a1231|项目交易号, 不能和`tradeNo`字段同时为空|
+|tradeNo|字符串|可选|11131221afv|预下单接口返回的`tradeNo`字段, 不能和`projectTradeNo`字段同时为空|
+|hash|字符串|可选|alfdkfahkdsljf|重试允许更新Hash, 如果不需要更新, 则留空或者不传|
+#### 返回结果
+
+> 返回结果示例
+
+```json
+{
+	"tradeNo": "交易号",
+	"retryEndTime": "重试截止时间, 示例: 2021-10-13 14:05:20"
+}
+```
+
+## 真实货币请求接口
+1. 返回结果均为实际返回结构中 data 的值
+2. 如无特殊说明, 接口请求参数使用json传递
+
+---
+### 下单
+#### 请求地址
+`pay`
+#### 请求方式
+`POST`
+
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|notifyUrl|http地址|必选|http://www.baidu.com |回调通知地址|
+|projectTradeNo|字符串|必选|a1231|项目交易号|
+|thirdPart|字符串|必选|WX|第三方, 仅支持 `WX` `ALI`|
+|mode|字符串|必选|QR|支付模式, 仅支持 `QR` `TRANSFER`; 注: `WX` 不支持 `TRANSFET` 支付|
+|currency|字符串|必选|CNY|支付货币, 仅支持 `CNY`|
+|amount|字符串|可选|3.14|支付金额, 保留两位小数, `mode`值不为`TRANSFER`时必选|
+|thirdPartTradeNo|字符串|可选|aa123123|第三方交易号, `mode`值为`TRANSFER`时必选|
+#### 返回结果
+
+> 返回结果示例
+
+```json
+{
+	"qr": "二维码信息, mode=QR时不为空",
+	"tradeNo": "交易号"
+}
+```
+
+## 共用接口
+1. 返回结果均为实际返回结构中 data 的值
+2. 如无特殊说明, 接口请求参数使用json传递
+
+---
+### 查询
+#### 请求地址
+`query`
+
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|projectTradeNo|字符串|可选|a1231|项目交易号, 不能和`tradeNo`字段同时为空|
+|tradeNo|字符串|可选|11131221afv|预下单接口返回的`tradeNo`字段, 不能和`projectTradeNo`字段同时为空|
+
+#### 返回结果
+
+> 返回结果示例
+
+```json
+{
+	"tradeNo": "交易号",
+	"projectId": "项目id",
+	"projectTradeNo": "项目交易号",
+	"thirdPartTradeNo": "如果该次支付使用虚拟货币, 该值为支付提交的HASH; 如果该次支付使用真实货币, 该值为第三方的交易号",
+	"status": "支付状态  WAIT: 等待支付, RETRT: 重试,SUCCESS: 成功, FAIL: 失败",
+	"amount": "支付金额, 示例: 3.14",
+	"currency": "支付货币, 如果该次支付使用虚拟货币, 示例: USDT ; 如果该次支付使用真实货币, 示例: CNY",
+	"chain": "链, 该次支付使用虚拟货币不为空",
+	"retryEndTime": "重试截止时间, 如果支付状态为失败, 且该次支付使用虚拟货币, 则本值不为空; 示例: 2021-10-13 14:05:20",
+	"address": "收款地址, 该次支付使用虚拟货币不为空",
+	"thirdPart": "第三方, 该次支付使用真实货币不为空",
+	"mode":"支付模式, 该次支付使用真实货币不为空",
+	"desc":"描述-如果支付状态为失败, 表示失败原因",
+	"notifyUrl": "通知地址, 下单时传入的通知地址",
+	"notifyStatus": "通知状态, WAIT: 等待, ING: 正在通知, SUCCESS: 成功, FAIL: 失败",
+	"completeTime": "完成时间",
+	"createTime": "下单时间"
+}
+```
+
+---
+### 汇率查询
+#### 请求地址
+`rate`
+#### 请求方式
+`GET`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|currency|字符串|必选|USDT|支付货币, 仅支持 `CNY` `USDT`|
+
+#### 返回结果
+
+> 返回的结果为 1单位指定货币 可兑换多少单位 CNY
+
+> 注: 真实货币单位参考 http://192.168.1.7/lingting/payment-platform/wikis/API%E4%BD%BF%E7%94%A8%E6%96%87%E6%A1%A3#amount-%E9%87%91%E9%A2%9D-%E4%BD%BF%E7%94%A8%E5%8D%95%E4%BD%8D
+
+> 注: 虚拟货币单位: 个
+
+> 返回结果示例
+
+```text
+3.14
+```
+
+## 回调说明
+
+### 回调方式
+`POST`
+### 回调参数类型
+`application/json`
+### 回调参数
+
+> 回调参数示例
+
+```json
+{
+	"tradeNo": "交易号",
+	"projectId": "项目id",
+	"projectTradeNo": "项目交易号",
+	"thirdPartTradeNo": "如果该次支付使用虚拟货币, 该值为支付提交的HASH; 如果该次支付使用真实货币, 该值为第三方的交易号",
+	"status": "支付状态  WAIT: 等待支付, RETRT: 重试,SUCCESS: 成功, FAIL: 失败",
+	"amount": "支付金额, 示例: 3.14",
+	"currency": "支付货币, 如果该次支付使用虚拟货币, 示例: USDT ; 如果该次支付使用真实货币, 示例: CNY",
+	"chain": "链, 该次支付使用虚拟货币不为空",
+	"retryEndTime": "重试截止时间, 如果支付状态为失败, 且该次支付使用虚拟货币, 则本值不为空; 示例: 2021-10-13 14:05:20",
+	"address": "收款地址, 该次支付使用虚拟货币不为空",
+	"thirdPart": "第三方, 该次支付使用真实货币不为空",
+	"mode":"支付模式, 该次支付使用真实货币不为空",
+	"desc":"描述-如果支付状态为失败, 表示失败原因",
+	"notifyUrl": "通知地址, 下单时传入的通知地址",
+	"notifyStatus": "通知状态, WAIT: 等待, ING: 正在通知, SUCCESS: 成功, FAIL: 失败",
+	"completeTime": "完成时间",
+	"createTime": "下单时间",
+	"sign": "签名"
+}
+```
+### 注意事项
+1. 请对每次回调进行验签
+2. 如果确定回调信息无误请返回字符 `success`
+3. 如果回调信息有问题, 请返回 `fail` 或者 具体信息
+4. 如果回调通知失败(未返回 `success` 或请求异常), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
+5. 可能收到同一交易的多次通知(网络延迟或其他), 请保证能够正确的处理重复的通知
+6. 不要再回调中进行耗时处理, 请求超时会视为通知失败! 建议在1分钟内处理完回调, 返回结果!
