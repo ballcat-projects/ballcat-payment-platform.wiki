@@ -146,7 +146,7 @@ public static void main(String[] args) {
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
-	MixVirtualRetryResponse mixVirtualRetryResponse = mixPay.virtualRetry("平台交易号", "项目交易号", hash);
+	MixVirtualSubmitResponse mixVirtualSubmitResponse = mixPay.virtualSubmit("平台交易号", "项目交易号", hash);
 }
 ```
 
@@ -179,6 +179,14 @@ public static void main(String[] args) {
 {
 	"tradeNo": "交易号",
 	"retryEndTime": "重试截止时间, 示例: 2021-10-13 14:05:20"
+}
+```
+
+### 代码实例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixVirtualRetryResponse mixVirtualRetryResponse = mixPay.virtualRetry("平台交易号", "项目交易号", hash);
 }
 ```
 
@@ -257,6 +265,14 @@ public static void main(String[] args) {
 }
 ```
 
+### 代码实例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixQueryResponse mixQueryResponse = mixPay.query("平台交易号", "项目交易号");
+}
+```
+
 ---
 ### 汇率查询
 #### 请求地址
@@ -280,6 +296,14 @@ public static void main(String[] args) {
 
 ```text
 3.14
+```
+
+### 代码实例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixRateResponse mixRateResponse = mixPay.rate("平台交易号", "项目交易号");
+}
 ```
 
 ## 回调说明
