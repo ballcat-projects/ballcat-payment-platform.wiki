@@ -18,47 +18,20 @@
 7. 计算 strB 的 SHA256 **(使用 HmacSHA256)** 值并转为16进制, 得到签名
 
 ### 示例-JAVA
+1. 引入依赖
+```xml
+<dependency>
+    <groupId>live.lingting</groupId>
+    <artifactId>payment-sdk</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+</dependency>
+```
+2. 签名 
 ```java
+import live.lingting.sdk.util.MixUtils;
 @SneakyThrows
 String sign(String security, Map<String, Object> params) {
-    String[] keyArray = params.keySet().toArray(new String[0]);
-    // 参数key排序
-    Arrays.sort(keyArray);
-    // 构建排序后的用于签名的字符串
-    StringBuilder paramsStr = new StringBuilder();
-    // 参数值
-    Object val;
-    for (String k : keyArray) {
-        // sign 字段不参与签名
-        if (k.equals("sign")) {
-            continue;
-        }
-        val = params.get(k);
-        // 参数值为空，则不参与签名, 文件流参数类型 不参与签名
-        if (val == null || val instanceof MultipartFile) {
-            continue;
-        }
-
-        paramsStr.append(k).append("=").append(val).append("&");
-    }
-    paramsStr.append("security=").append(security);
-
-    // 构建签名方式
-    final Mac mac = Mac.getInstance("HmacSHA256");
-    SecretKeySpec sk = new SecretKeySpec(security.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-    mac.init(sk);
-
-    // 签名
-    byte[] bytes = mac.doFinal(paramsStr.toString().getBytes(StandardCharsets.UTF_8));
-
-    // 构建返回的签名字符串
-    StringBuilder builder = new StringBuilder();
-
-    for (byte b : bytes) {
-        builder.append(Integer.toHexString((b & 0xFF) | 0x100), 1, 3);
-    }
-
-    return builder.toString().toUpperCase();
+    return MixUtils.sign(security, params)
 }
 ```
 
@@ -144,6 +117,15 @@ String sign(String security, Map<String, Object> params) {
 }
 ```
 
+### 代码实例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixVirtualPayResponse mixVirtualPayResponse = mixPay.virtualPay("项目交易号", SdkContract.USDT,
+				Chain.OMNI);
+}
+```
+
 ---
 ### 提交hash
 #### 请求地址
@@ -159,6 +141,14 @@ String sign(String security, Map<String, Object> params) {
 |hash|字符串|必选|alfdkfahkdsljf|用户填写的hash|
 #### 返回结果
 > 无
+
+### 代码实例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixVirtualRetryResponse mixVirtualRetryResponse = mixPay.virtualRetry("平台交易号", "项目交易号", hash);
+}
+```
 
 ---
 ### 重试
@@ -328,6 +318,6 @@ String sign(String security, Map<String, Object> params) {
 1. 请对每次回调进行验签
 2. 如果确定回调信息无误请返回字符 `success`
 3. 如果回调信息有问题, 请返回 `fail` 或者 具体信息
-4. 如果回调通知失败(未返回 `success` 或请求异常), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
+4. 如果回调通知失败(未返回 `success` 或请求异常 **[请求异常标准为 http状态码不是200]** ), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
 5. 可能收到同一交易的多次通知(网络延迟或其他), 请保证能够正确的处理重复的通知
 6. 不要再回调中进行耗时处理, 请求超时会视为通知失败! 建议在1分钟内处理完回调, 返回结果!
