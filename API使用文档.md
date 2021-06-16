@@ -117,7 +117,7 @@ String sign(String security, Map<String, Object> params) {
 }
 ```
 
-### 代码实例-Java
+#### 代码示例-Java
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
@@ -142,7 +142,7 @@ public static void main(String[] args) {
 #### 返回结果
 > 无
 
-### 代码实例-Java
+#### 代码示例-Java
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
@@ -182,7 +182,7 @@ public static void main(String[] args) {
 }
 ```
 
-### 代码实例-Java
+#### 代码示例-Java
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
@@ -265,7 +265,7 @@ public static void main(String[] args) {
 }
 ```
 
-### 代码实例-Java
+#### 代码示例-Java
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
@@ -279,6 +279,7 @@ public static void main(String[] args) {
 `rate`
 #### 请求方式
 `GET`
+
 #### 请求参数
 |key|值类型|可选/必选|示例|说明|
 |:--|:--|---|---|---|
@@ -298,7 +299,7 @@ public static void main(String[] args) {
 3.14
 ```
 
-### 代码实例-Java
+#### 代码示例-Java
 ```java
 public static void main(String[] args) {
 	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
@@ -342,6 +343,6 @@ public static void main(String[] args) {
 1. 请对每次回调进行验签
 2. 如果确定回调信息无误请返回字符 `success`
 3. 如果回调信息有问题, 请返回 `fail` 或者 具体信息
-4. 如果回调通知失败(未返回 `success` 或请求异常 **[请求异常标准为 http状态码不是200]** ), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
+4. 如果回调通知失败(未返回 `success` 或请求异常 **[请求异常标准为 http 状态码不是200]** ), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
 5. 可能收到同一交易的多次通知(网络延迟或其他), 请保证能够正确的处理重复的通知
 6. 不要再回调中进行耗时处理, 请求超时会视为通知失败! 建议在1分钟内处理完回调, 返回结果!
