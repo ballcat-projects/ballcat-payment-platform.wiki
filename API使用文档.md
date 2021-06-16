@@ -338,6 +338,7 @@ public static void main(String[] args) {
 	"notifyStatus": "通知状态, WAIT: 等待, ING: 正在通知, SUCCESS: 成功, FAIL: 失败",
 	"completeTime": "完成时间",
 	"createTime": "下单时间",
+	"key": "api Key",
 	"nonce": "随机字符串",
 	"sign": "签名"
 }
