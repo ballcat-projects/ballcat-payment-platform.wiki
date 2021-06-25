@@ -128,6 +128,8 @@ public static void main(String[] args) {
 
 ---
 ### 提交hash
+> 在预下单的 expireTime 时间之后, 无法提交hash. 
+
 #### 请求地址
 `pay/virtual/submit`
 
