@@ -229,6 +229,70 @@ public static void main(String[] args) {
 2. 如无特殊说明, 接口请求参数使用json传递
 
 ---
+### 强制重试
+> 使指定交易强制进入重试阶段
+> 
+> 目前仅支持支付货币为 `USDT` 的交易
+> 
+> 仅对当前支付状态为 `WAIT` 的交易有效
+
+#### 请求地址
+`forcibly/retry`
+
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|projectTradeNo|字符串|可选|a1231|项目交易号, 不能和`tradeNo`字段同时为空|
+|tradeNo|字符串|可选|11131221afv|预下单接口返回的`tradeNo`字段, 不能和`projectTradeNo`字段同时为空|
+#### 返回结果
+> 无
+
+#### 代码示例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixForciblyRetryResponse mixForciblyRetryResponse = mixPay.forciblyRetry("平台交易号", "项目交易号");
+}
+```
+
+
+---
+### 强制失败
+> 使指定交易强制失败
+> 
+> 目前仅支持支付货币为 `USDT` 的交易
+> 
+> 仅对当前支付状态为 `WAIT` 或 `RETRY`  的交易有效
+> 
+> 如果支付状态为 `WAIT`, 会先变成 `RETRY`, 在变成 `FAIL`
+> 
+> 如果支付状态为 `RETRY`, 会直接进入 `FAIL`
+
+#### 请求地址
+`forcibly/fail`
+
+#### 请求方式
+`POST`
+#### 请求参数
+|key|值类型|可选/必选|示例|说明|
+|:--|:--|---|---|---|
+|projectTradeNo|字符串|可选|a1231|项目交易号, 不能和`tradeNo`字段同时为空|
+|tradeNo|字符串|可选|11131221afv|预下单接口返回的`tradeNo`字段, 不能和`projectTradeNo`字段同时为空|
+#### 返回结果
+> 无
+
+#### 代码示例-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixForciblyFailResponse mixForciblyFailResponse = mixPay.forciblyFail("平台交易号", "项目交易号");
+}
+```
+
+
+---
 ### 查询
 #### 请求地址
 `query`
@@ -390,3 +454,32 @@ public class TestController {
 4. 如果回调通知失败(未返回 `success` 或请求异常 **[请求异常标准为 http 状态码不是200]** ), 会发起多次通知, 通知频率: 10分钟/20分钟/30分钟/1小时/2小时/3小时/6小时/12小时; 总计 25小时
 5. 可能收到同一交易的多次通知(网络延迟或其他), 请保证能够正确的处理重复的通知
 6. 不要再回调中进行耗时处理, 请求超时会视为通知失败! 建议在1分钟内处理完回调, 返回结果!
+
+
+
+## FAQ
+1. 迟迟没有收到回调?
+> 请检查回调地址是否外网可以正确访问
+>
+> 检查请求日志, 查看是否已收到回调只是没有注意
+>
+> 如果交易未虚拟货币支付, 请检查提交的hash是否有效, 校验hash的最长时间为6个小时, 如果hash无效请耐心等待
+
+2. 为什么我只收到失败回调?
+> 如果是虚拟货币支付, 请检查hash是否填写正确
+> 
+> 如果是真实货币支付, 请确认是否正确付款
+
+3. 如果我想不付钱就收到成功回调该怎么做?
+> 请在本地搭建测试用后台, 配置文件中添加以下配置: 
+```yaml
+mix:
+	api:
+		test: true
+   	
+```
+> 该配置可以开启测试用模式, 该模式下真实货币支付和虚拟货币支付按照以下逻辑处理
+>
+> 真实货币支付: 下单后该次支付有50%几率直接成功或者直接失败.
+>
+> 虚拟货币支付: 提交Hash后该次支付有50%几率直接成功或者直接失败.
