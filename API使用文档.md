@@ -23,7 +23,7 @@
 <dependency>
     <groupId>live.lingting</groupId>
     <artifactId>payment-sdk</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.0.2-SNAPSHOT</version>
 </dependency>
 ```
 2. 签名 
@@ -86,6 +86,19 @@ String sign(String security, Map<String, Object> params) {
 |:--|:--|
 |QR|二维码支付|
 |TRANSFER|扫码转账|
+
+## 虚拟货币充值使用流程
+```sequence
+用户->服务端: 申请虚拟货币充值
+服务端->支付平台: 预下单请求
+支付平台-->服务端: 返回 收款地址,交易号,过期时间
+服务端->用户: 展示收款地址
+支付平台-->>服务端: 在过期时间之前未提交hash,会收到充值失败回调
+用户->服务端: 提交Hash(TxId)
+服务端->支付平台: 提交hash请求
+支付平台-->>服务端: 回调充值结果
+服务端->用户: 根据充值结果修改用户数据
+```
 
 ## 虚拟货币请求接口
 1. 返回结果均为实际返回结构中 data 的值
@@ -192,6 +205,28 @@ public static void main(String[] args) {
 }
 ```
 
+## 真实货币 `QR` 支付流程
+```sequence
+用户->服务端: 申请真实货币 QR 充值
+服务端->支付平台: 真实货币下单
+支付平台-->服务端: 返回 二维码信息,交易号
+服务端->用户: 将二维码信息转为二维码展示给用户
+Note left of 用户: 扫描二维码, 进入第三方付款
+支付平台-->服务端: 回调充值结果
+```
+
+## 真实货币 `TRANSFER` 支付流程
+```sequence
+用户->服务端: 申请真实货币 TRANSFER 充值
+服务端->用户: 展示从财务获取的收款二维码
+Note right of 用户: 内部项目通过下面链接获取收款二维码
+Note right of 用户: http://192.168.1.7:8092/display/PAY/payment
+Note left of 用户: 扫描二维码, 进入第三方付款
+用户->服务端: 输入付款成功后获得交易号(订单号)
+服务端->支付平台: 真实货币下单
+支付平台-->服务端: 回调充值结果
+```
+
 ## 真实货币请求接口
 1. 返回结果均为实际返回结构中 data 的值
 2. 如无特殊说明, 接口请求参数使用json传递
@@ -200,6 +235,7 @@ public static void main(String[] args) {
 ### 下单
 #### 请求地址
 `pay`
+
 #### 请求方式
 `POST`
 
@@ -208,6 +244,7 @@ public static void main(String[] args) {
 |:--|:--|---|---|---|
 |notifyUrl|http地址|必选|http://www.baidu.com |回调通知地址|
 |projectTradeNo|字符串|必选|a1231|项目交易号|
+|subject|字符串|必选|Q币充值|商品信息|
 |thirdPart|字符串|必选|WX|第三方, 仅支持 `WX` `ALI`|
 |mode|字符串|必选|QR|支付模式, 仅支持 `QR` `TRANSFER`; 注: `WX` 不支持 `TRANSFET` 支付|
 |currency|字符串|必选|CNY|支付货币, 仅支持 `CNY`|
@@ -221,6 +258,24 @@ public static void main(String[] args) {
 {
 	"qr": "二维码信息, mode=QR时不为空",
 	"tradeNo": "交易号"
+}
+```
+
+#### 代码示例-QR-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixRealPayResponse mixRealPayResponse = mixPay.realQrPay("12312413", new BigDecimal("0.01"),
+ThirdPart.ALI, Currency.CNY, "测试-支付平台");
+}
+```
+
+#### 代码示例-TRANSFER-Java
+```java
+public static void main(String[] args) {
+	MixPay mixPay = new MixPay("服务器地址", "api key", "api security", "回调地址");
+	MixRealPayResponse mixRealPayResponse = mixPay.realTransferPay("12312413", "987618723121",
+ThirdPart.ALI, Currency.CNY, "测试-支付平台");
 }
 ```
 
@@ -463,7 +518,7 @@ public class TestController {
 >
 > 检查请求日志, 查看是否已收到回调只是没有注意
 >
-> 如果交易未虚拟货币支付, 请检查提交的hash是否有效, 校验hash的最长时间为6个小时, 如果hash无效请耐心等待
+> 如果交易为虚拟货币支付, 请检查提交的hash是否有效, 校验hash的最长时间为6个小时, 如果hash无效请耐心等待
 
 2. 为什么我只收到失败回调?
 > 如果是虚拟货币支付, 请检查hash是否填写正确
